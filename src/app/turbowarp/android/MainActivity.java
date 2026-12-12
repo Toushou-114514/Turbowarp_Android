@@ -1,8 +1,6 @@
 package app.turbowarp.android;
 
-import android.app.Activity;
-import android.app.AlertDialog;
-import android.app.ProgressDialog;
+import androidx.appcompat.app.AppCompatActivity;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.DialogInterface;
@@ -35,6 +33,13 @@ import android.widget.PopupMenu;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.floatingactionbutton.FloatingActionButton;
+import com.google.android.material.progressindicator.CircularProgressIndicator;
+
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
@@ -54,7 +59,7 @@ import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
-public class MainActivity extends Activity {
+public class MainActivity extends AppCompatActivity {
 
     private GridView grid;
     private TextView emptyView;
@@ -66,19 +71,26 @@ public class MainActivity extends Activity {
 
     @Override
     protected void attachBaseContext(Context base) {
-        super.attachBaseContext(Prefs.wrap(base));
+        Context wrapped = Prefs.wrap(base);
+        // Resolve DayNight before super.onCreate() so the activity inflates with
+        // the correct light/dark resource set on the very first frame.
+        Ui.syncNightMode(wrapped);
+        super.attachBaseContext(wrapped);
     }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Ui.applyTheme(this);
-        if (Ui.DARK) setTheme(R.style.AppTheme_Dark);
         uiStamp = stamp();
 
         Window w = getWindow();
-        w.setStatusBarColor(Ui.DARK ? 0xFF000000 : Ui.ACCENT_DARK);
-        w.setNavigationBarColor(0xFF000000);
+        w.setStatusBarColor(Ui.attrColor(this, com.google.android.material.R.attr.colorSurface, Ui.BG));
+        w.setNavigationBarColor(Ui.attrColor(this, com.google.android.material.R.attr.colorSurfaceContainer, Ui.BG));
+        if (!Ui.DARK && android.os.Build.VERSION.SDK_INT >= 23) {
+            w.getDecorView().setSystemUiVisibility(
+                    android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        }
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Ui.BG);
@@ -100,12 +112,10 @@ public class MainActivity extends Activity {
         grid.setPadding(pad, pad, pad, Ui.dp(this, 90));
         grid.setClipToPadding(false);
         grid.setSelector(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
-        grid.setOnItemClickListener(new AdapterView.OnItemClickListener() {
-            @Override
-            public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
-                openProject(items.get(position).id);
-            }
-        });
+        // No OnItemClickListener here: each MaterialCardView owns its own click so the
+        // card ripple and the navigation stay in sync. Keeping both handlers fired
+        // openProject() twice per tap.
+        grid.setOnItemClickListener(null);
         col.addView(grid, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
@@ -127,7 +137,7 @@ public class MainActivity extends Activity {
 
     private String stamp() {
         return Prefs.accent(this) + "|" + Prefs.highContrast(this) + "|" + Prefs.language(this)
-                + "|" + Prefs.theme(this);
+                + "|" + Prefs.theme(this) + "|" + Prefs.font(this);
     }
 
     private int computeColumns() {
@@ -138,63 +148,40 @@ public class MainActivity extends Activity {
     }
 
     private View buildTopBar() {
-        FrameLayout bar = new FrameLayout(this);
-        bar.setBackgroundColor(Ui.ACCENT);
-        bar.setElevation(Ui.dp(this, 4));
-        int h = Ui.dp(this, 60);
+        // Material 3 top app bar: themed surface, tonal elevation, M3 title typography.
+        MaterialToolbar bar = new MaterialToolbar(this);
+        bar.setTitle(getString(R.string.app_name));
+        bar.setTitleTextColor(Ui.attrColor(this,
+                com.google.android.material.R.attr.colorOnSurface, Ui.TEXT));
+        bar.setBackgroundColor(Ui.attrColor(this,
+                com.google.android.material.R.attr.colorSurface, Ui.CARD));
+        bar.setElevation(Ui.dp(this, 3));
         bar.setLayoutParams(new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, h));
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 64)));
 
-        TextView title = Ui.text(this, getString(R.string.app_name), 19, Color.WHITE, true);
-        FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tp.gravity = Gravity.CENTER;
-        bar.addView(title, tp);
-
-        LinearLayout actions = new LinearLayout(this);
-        actions.setOrientation(LinearLayout.HORIZONTAL);
-        actions.setGravity(Gravity.CENTER_VERTICAL);
-        FrameLayout.LayoutParams ap = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT);
-        ap.gravity = Gravity.END;
-        ap.rightMargin = Ui.dp(this, 6);
-        bar.addView(actions, ap);
-
-        actions.addView(iconAction(R.drawable.ic_import, R.string.action_import, new View.OnClickListener() {
+        bar.inflateMenu(R.menu.main_actions);
+        bar.setOnMenuItemClickListener(new MaterialToolbar.OnMenuItemClickListener() {
             @Override
-            public void onClick(View v) { showImportDialog(); }
-        }));
-        actions.addView(iconAction(R.drawable.ic_settings, R.string.settings_title, new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                startActivity(new Intent(MainActivity.this, SettingsActivity.class));
+            public boolean onMenuItemClick(android.view.MenuItem item) {
+                int id = item.getItemId();
+                if (id == R.id.action_import) { showImportDialog(); return true; }
+                if (id == R.id.action_settings) {
+                    startActivity(new Intent(MainActivity.this, SettingsActivity.class));
+                    return true;
+                }
+                return false;
             }
-        }));
-
+        });
         return bar;
     }
 
-    private View iconAction(int drawable, int descRes, View.OnClickListener l) {
-        ImageView iv = new ImageView(this);
-        iv.setImageResource(drawable);
-        iv.setColorFilter(Color.WHITE);
-        int p = Ui.dp(this, 10);
-        iv.setPadding(p, p, p, p);
-        iv.setContentDescription(getString(descRes));
-        iv.setOnClickListener(l);
-        iv.setBackground(Ui.round(0x22FFFFFF, 10, this));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                Ui.dp(this, 40), Ui.dp(this, 40));
-        lp.leftMargin = Ui.dp(this, 6);
-        iv.setLayoutParams(lp);
-        return iv;
-    }
-
     private View buildFab() {
-        TextView fab = Ui.text(this, "+", 34, Color.WHITE, false);
-        fab.setGravity(Gravity.CENTER);
-        fab.setBackground(Ui.round(Ui.ACCENT, 30, this));
-        fab.setElevation(Ui.dp(this, 8));
+        // Material 3 primary FAB: uses colorPrimaryContainer/onPrimaryContainer
+        // with the component's own ripple, elevation and shape token.
+        FloatingActionButton fab = new FloatingActionButton(this);
+        fab.setSize(FloatingActionButton.SIZE_NORMAL);
+        fab.setImageResource(android.R.drawable.ic_input_add);
+        fab.setContentDescription(getString(R.string.action_new));
         fab.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -251,18 +238,32 @@ public class MainActivity extends Activity {
         @Override
         public View getView(final int position, View convertView, ViewGroup parent) {
             final Store.Project p = items.get(position);
-            LinearLayout card = new LinearLayout(MainActivity.this);
-            card.setOrientation(LinearLayout.VERTICAL);
-            card.setBackground(Ui.roundStroke(Ui.CARD, 14, Ui.DIVIDER, MainActivity.this));
-            card.setElevation(Ui.dp(MainActivity.this, 3));
+            // Material 3 card: shape token, tonal elevation and ripple from the component.
+            MaterialCardView card = new MaterialCardView(MainActivity.this);
+            card.setRadius(Ui.dp(MainActivity.this, 16));
+            card.setCardElevation(Ui.dp(MainActivity.this, 3));
+            card.setStrokeWidth(Ui.dp(MainActivity.this, 1));
+            card.setStrokeColor(Ui.attrColor(MainActivity.this,
+                    com.google.android.material.R.attr.colorOutlineVariant, Ui.DIVIDER));
+            card.setCardBackgroundColor(Ui.attrColor(MainActivity.this,
+                    com.google.android.material.R.attr.colorSurfaceContainerLow, Ui.CARD));
+            card.setClickable(true);
+            card.setFocusable(true);
+            card.setContentDescription(p.title);
+            card.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) { openProject(p.id); }
+            });
+            LinearLayout cardInner = new LinearLayout(MainActivity.this);
+            cardInner.setOrientation(LinearLayout.VERTICAL);
             int cpad = Ui.dp(MainActivity.this, 12);
-            card.setPadding(cpad, cpad, cpad, Ui.dp(MainActivity.this, 14));
+            cardInner.setPadding(cpad, cpad, cpad, Ui.dp(MainActivity.this, 14));
 
             FrameLayout thumbWrap = new FrameLayout(MainActivity.this);
             int th = Ui.dp(MainActivity.this, 132);
             LinearLayout.LayoutParams twp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, th);
-            card.addView(thumbWrap, twp);
+            cardInner.addView(thumbWrap, twp);
 
             ImageView img = new ImageView(MainActivity.this);
             img.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -299,7 +300,7 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             tlp.topMargin = Ui.dp(MainActivity.this, 10);
-            card.addView(title, tlp);
+            cardInner.addView(title, tlp);
 
             SimpleDateFormat f = new SimpleDateFormat("yyyy/M/d", Locale.US);
             TextView date = Ui.text(MainActivity.this,
@@ -308,8 +309,10 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             dlp.topMargin = Ui.dp(MainActivity.this, 4);
-            card.addView(date, dlp);
+            cardInner.addView(date, dlp);
 
+            card.addView(cardInner, new android.widget.FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             return card;
         }
     }
@@ -344,7 +347,7 @@ public class MainActivity extends Activity {
         FrameLayout wrap = new FrameLayout(this);
         wrap.setPadding(pad, Ui.dp(this, 8), pad, 0);
         wrap.addView(ed);
-        new AlertDialog.Builder(this)
+        Ui.dialog(this)
                 .setTitle(R.string.action_rename)
                 .setView(wrap)
                 .setPositiveButton(R.string.ok, new DialogInterface.OnClickListener() {
@@ -362,7 +365,7 @@ public class MainActivity extends Activity {
     }
 
     private void confirmDelete(final Store.Project p) {
-        new AlertDialog.Builder(this)
+        Ui.dialog(this)
                 .setTitle(R.string.delete_confirm_title)
                 .setMessage(getString(R.string.delete_confirm_msg, p.title))
                 .setPositiveButton(R.string.action_delete, new DialogInterface.OnClickListener() {
@@ -473,7 +476,7 @@ public class MainActivity extends Activity {
     /* ------------------------------------------------------------- importing */
 
     private void showImportDialog() {
-        new AlertDialog.Builder(this)
+        Ui.dialog(this)
                 .setTitle(R.string.import_title)
                 .setItems(new CharSequence[]{
                         getString(R.string.import_device),
@@ -510,7 +513,7 @@ public class MainActivity extends Activity {
         FrameLayout wrap = new FrameLayout(this);
         wrap.setPadding(pad, Ui.dp(this, 8), pad, 0);
         wrap.addView(ed);
-        new AlertDialog.Builder(this)
+        Ui.dialog(this)
                 .setTitle(R.string.import_scratch)
                 .setView(wrap)
                 .setPositiveButton(R.string.ok, new DialogInterface.OnClickListener() {
@@ -541,10 +544,26 @@ public class MainActivity extends Activity {
     }
 
     private void importFromScratch(final String id) {
-        final ProgressDialog pd = new ProgressDialog(this);
-        pd.setMessage(getString(R.string.importing));
-        pd.setCancelable(false);
-        pd.show();
+        // Material 3 progress dialog: indeterminate CircularProgressIndicator.
+        LinearLayout progress = new LinearLayout(this);
+        progress.setOrientation(LinearLayout.VERTICAL);
+        progress.setGravity(Gravity.CENTER);
+        int pp = Ui.dp(this, 28);
+        progress.setPadding(pp, pp, pp, pp);
+        CircularProgressIndicator spinner = new CircularProgressIndicator(this);
+        spinner.setIndeterminate(true);
+        progress.addView(spinner, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        TextView pmsg = Ui.text(this, getString(R.string.importing), 14, Ui.TEXT_LIGHT, false);
+        LinearLayout.LayoutParams pm = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        pm.topMargin = Ui.dp(this, 16);
+        progress.addView(pmsg, pm);
+        final androidx.appcompat.app.AlertDialog pd = Ui.dialog(this)
+                .setTitle(R.string.import_scratch)
+                .setView(progress)
+                .setCancelable(false)
+                .show();
 
         new Thread(new Runnable() {
             @Override

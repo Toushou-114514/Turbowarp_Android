@@ -6,3 +6,6 @@ build/
 .gradle/
 *.iml
 .DS_Store
+
+.deps/
+*.log

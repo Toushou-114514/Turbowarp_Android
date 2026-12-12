@@ -1,172 +1,100 @@
-# Turbowarp Android
+<p align="center"><img src="twa.png" alt="icon" width="420"></p>
 
-> The full TurboWarp editor, bundled into your phone. Works offline.
->
-> [Download](https://github.com/Toushou-114514/Turbowarp_Android/releases/latest)
->
-> ![Java](https://img.shields.io/badge/Java-71%25-brightgreen?style=flat-square&logo=openjdk)
-![JavaScript](https://img.shields.io/badge/JavaScript-19%25-orange?style=flat-square&logo=javascript)
-![XML](https://img.shields.io/badge/XML-7%25-blue?style=flat-square)
-![Other](https://img.shields.io/badge/Other-3%25-lightgrey?style=flat-square)
+<h1 align="center"> Turbowarp Android</h1>
 
-[繁體中文](README.md) | [简体中文](README.zh.md) | **English**
+<p align="center">
+  <a href="README.md">繁體中文</a> ·
+  <a href="README.zh.md">简体中文</a> ·
+  <b>English</b>
+</p>
+
+> The full TurboWarp editor in your pocket — projects open even offline.
 
 ---
 
-| | |
-| --- | --- |
-| Version | 1.0 |
-| Package | `app.turbowarp.android` |
-| Requires | Android 7.0 (API 24) or newer |
-| Size | ~6.5 MB |
-| Languages | Simplified Chinese / English (system default supported) |
+## What it is
 
-## Contents
+Turbowarp Android bundles the [TurboWarp](https://turbowarp.org) editor **entirely inside the app**, so it opens right away without loading anything from the network.
 
-- [What is this](#what-is-this)
-- [Features](#features)
-- [Home screen](#home-screen)
-- [Editor](#editor)
-- [Settings](#settings)
-- [Import & export](#import--export)
-- [Install](#install)
-- [FAQ](#faq)
-- [Known limitations](#known-limitations)
-- [For developers](#for-developers)
-- [Credits & licence](#credits--licence)
-
-## What is this
-
-Turbowarp Android is an Android app that ships the [TurboWarp](https://turbowarp.org) editor **inside the APK**.
-
-Open it and start coding — there is no editor to download. Projects live on your phone and can be exported as `.sb3` whenever you like.
+Projects are stored locally and can be exported as `.sb3` at any time. The UI is built on Material Design 3, with dark mode, 8 theme colours, 4 fonts and a Chinese/English interface.
 
 ## Features
 
-| Feature | Details |
+| Feature | Description |
 | --- | --- |
-| Offline editor | Editor, block icons and the addons page are all bundled |
-| Project list | Cards with thumbnail, title and last-modified date |
-| Save | One button in the editor's top-right corner, stored on the phone |
-| Export | Writes the `.sb3` to the system **Downloads** folder |
-| Share | Sends the `.sb3` to WeChat, QQ and other apps |
-| Import | Local `.sb3` files, or a Scratch project link / ID |
-| Rename | Rename from the home screen; renaming in the editor syncs back |
-| Theme | 8 preset accent colours plus a custom colour picker |
-| Dark mode | System / Light / Dark, applied to the home screen and the editor |
-| High contrast | Stronger colours and borders for easier reading |
-| Two languages | Simplified Chinese and English, for the UI and the editor alike |
+| Offline editor | Editor, block icons and the add-ons page are all bundled |
+| Project list | Card grid with thumbnails and last-modified times |
+| Save / export | One tap to save locally, or export `.sb3` to Download |
+| Share | Send `.sb3` straight to WeChat, QQ, etc. |
+| Import | Local `.sb3`, or a Scratch project link / ID |
+| Theme | 8 presets + custom colour; dark mode follows into the editor |
+| Font | System default / Source Han Sans / Source Han Serif / Rounded |
+| Bilingual | 简体中文 / English for both the app and the editor |
 
 ## Home screen
 
-Two buttons in the top-right corner:
-
-- **Import** — opens the import dialog
-- **Settings** — opens the settings screen
-
-In the middle is the project grid: each card shows a thumbnail, the title and the last-modified date. The `⋮` menu on a card offers:
-
-| Item | Action |
-| --- | --- |
-| Export project | Save the `.sb3` to the system **Downloads** folder |
-| Rename | Change the project title |
-| Share | Share the `.sb3` |
-| Delete | Delete the project (asks for confirmation) |
-
-The `+` button at the bottom-right creates a new project and opens the editor.
+**Import** and **Settings** sit at the top right; the middle is the project grid, where each card's `⋮` menu offers export, rename, share and delete; the `+` button creates a new project.
 
 ## Editor
 
-The editor is TurboWarp itself, with a few phone-specific tweaks:
-
-- **No extra red title bar** — every pixel belongs to the editor
-- **The app's own Save button sits in the top-right corner** of the menu bar, replacing TurboWarp's "Save to computer"
-- Entries that do not apply are removed: `Save to computer`, `Save as…`, `Package project`, `See Project Page`, `TurboWarp Feedback`
-- **The project title field** (middle of the menu bar) shows the current name; renaming there updates the card on the home screen
-- **The addons page is bundled**, so tapping *Addons* works; the back button returns to the editor instead of closing it
+- No extra red title bar — the whole screen belongs to the editor
+- Top right: the app's **Back / Settings / Save** buttons; Settings includes page zoom (60%–160%). Unused menu items (Save to file, Save as, Package) are removed
+- The project name field in the menu bar renames the project and syncs back home
+- The add-ons page is bundled; Back returns to the editor
+- Theme colour, font and dark mode apply inside the editor too
 
 ## Settings
 
-| Setting | Options |
+| Setting | Values |
 | --- | --- |
-| Theme colour | 8 presets, or tap `+` for a custom R/G/B picker |
-| Dark mode | System / Light / Dark |
-| High contrast | On / Off |
-| Language | System / Chinese (Simplified only) / English |
-| About | Version, author, GitHub repository |
-
-Theme colour, dark mode, high contrast and language apply to **both the home screen and the editor**.
+| Theme colour | 8 presets, or any custom colour |
+| Dark mode | System / light / dark |
+| Font | System default / Source Han Sans / Source Han Serif / Rounded |
+| High contrast | On / off |
+| Language | System / Chinese / English |
 
 ## Import & export
 
-**Import** (the ⤓ button) offers two choices:
-
-1. **From this device** — pick a `.sb3`; it opens right away and takes the file name as its title
-2. **From Scratch** — paste a project link or ID (e.g. `https://scratch.mit.edu/projects/104/` or `104`)
-   - Project data is fetched through TurboWarp's relay API
-   - The returned project JSON is packed into an `.sb3` for you
-   - **Note:** costumes and sounds are still streamed from Scratch's CDN, so the first open needs a network connection
-
-**Save** — the button in the editor's top-right corner writes the project to the app's private storage; the home screen updates the thumbnail and date immediately.
-
-**Export** — card menu → *Export project*; the file lands in **Downloads** with the project title as its name.
-
-**Share** — card menu → *Share*; pick WeChat / QQ to send the `.sb3`.
+- **From this device**: pick a `.sb3`; it opens automatically and takes its name from the file
+- **From Scratch**: enter a link or ID (e.g. `104`), fetched via TurboWarp's proxy; costumes and sounds still load from the Scratch CDN, so the first open needs a network
+- **Save**: the editor's Save button writes to app-private storage
+- **Export / share**: export from the card menu to Download, or share straight to WeChat / QQ
 
 ## Install
 
-1. Open the [releases page](https://github.com/Toushou-114514/Turbowarp_Android/releases/latest)
-2. Download `turbowarp_android.apk`
-3. Tap it to install
-4. Open the app
-
-Upgrading over an existing install keeps all your projects.
+Download `turbowarp_android.apk` from the [releases page](https://github.com/Toushou-114514/Turbowarp_Android/releases/latest) and install. The APK is about 14 MB; installing over an older version keeps your projects.
 
 ## FAQ
 
-**The editor is slow to open, or the screen stays white.**
-The first launch unpacks the bundled assets. If it never loads, update *Android System WebView* in the system settings.
+**Blank screen?** The first launch unpacks bundled resources; if it stays blank, update Android System WebView.
 
-**Sprites from an imported Scratch project are blank.**
-Images and sounds are downloaded from Scratch's CDN. The project itself (blocks, variables) is already stored locally and will render once you are online.
+**Sprites blank after importing from Scratch?** Costumes and sounds are fetched from the CDN; they come back once you are online.
 
-**Export fails.**
-Android 9 and older need storage permission — grant it in system settings.
+**Export fails?** Android 9 and below need storage permission.
 
-**WeChat / QQ is missing from the share sheet.**
-Send one file from WeChat first; the system only registers it as a file handler after that.
+## Known limits
 
-**The app UI and the editor use different languages.**
-Set the language explicitly to *Chinese* or *English* instead of *System*.
+- Asset libraries, extensions and Scratch-imported assets need a network
+- No cloud sync, sign-in or online publishing
+- Projects live in app-private storage and are removed on uninstall — export backups
 
-## Known limitations
+## Developers
 
-- Costume/sound libraries, extensions and Scratch-imported assets need a network connection
-- No cloud sync, accounts or online publishing
-- Projects live in the app's private storage — uninstalling removes them, so export backups
-- No tablet-specific layout (the grid simply fits more columns on large screens)
+No Gradle: aapt2 → javac → d8 → zipalign → apksigner. The UI depends on AndroidX AppCompat + Material Components 1.12 (dependencies vendored in `.deps/`).
 
-## For developers
+```sh
+ANDROID_JAR=/path/to/android.jar D8JAR=/path/to/r8.jar bash build-native.sh
+```
 
-The project **does not use Gradle**. It is packaged directly with the SDK toolchain — aapt2 → javac → d8 → zipalign → apksigner — with no AndroidX and plain framework APIs only.
-
-**Requirements**
-
-- JDK 8+
-- Android SDK Build-Tools 34.0.0
-- Android SDK Platform 34 (`android.jar`)
+Output is `build/turbowarp_android.apk`. Sources in `src/app/turbowarp/android/`, editor in `assets/www/`, fonts in `assets/fonts/`.
 
 ## Credits & licence
 
 - Editor: [TurboWarp](https://turbowarp.org), GPL-3.0
-- Blocks and runtime: [Scratch](https://scratch.mit.edu), scratch-gui, scratch-vm
-- This is an unofficial project, not affiliated with the Scratch Foundation or the TurboWarp team
+- Runtime: [Scratch](https://scratch.mit.edu), scratch-gui, scratch-vm
+- Unofficial project, not affiliated with the Scratch Foundation or the TurboWarp team
 
-## Misc
+## Elsewhere
 
 - Toushou — https://github.com/Toushou-114514
 - Repository: https://github.com/Toushou-114514/Turbowarp_Android
-- Special thanks to [DeepSeek](https://deepseek.com)
-- This tool is safe and virus-free. If it ever isn't, DeepSeek wrote it.
-- If you find it useful, please give the repository a star ⭐
-

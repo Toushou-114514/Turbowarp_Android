@@ -49,6 +49,15 @@ public final class Prefs {
         sp(c).edit().putString("theme", v).apply();
     }
 
+    /** "system" | "sans" | "serif" | "round" - bundled UI font for app and editor. */
+    public static String font(Context c) {
+        return sp(c).getString("font", "system");
+    }
+
+    public static void setFont(Context c, String v) {
+        sp(c).edit().putString("font", v).apply();
+    }
+
     public static Locale forcedLocale(Context c) {
         String l = language(c);
         if ("zh".equals(l)) return Locale.SIMPLIFIED_CHINESE;

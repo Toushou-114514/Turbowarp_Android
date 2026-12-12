@@ -1,4 +1,45 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Material Design 3 colour roles (light scheme), seeded from TurboWarp red. -->
 <resources>
     <color name="ic_launcher_background">#FF4D4D</color>
+
+    <color name="md_primary">#BA3141</color>
+    <color name="md_on_primary">#FFFFFF</color>
+    <color name="md_primary_container">#FFDADB</color>
+    <color name="md_on_primary_container">#400007</color>
+
+    <color name="md_secondary">#77565A</color>
+    <color name="md_on_secondary">#FFFFFF</color>
+    <color name="md_secondary_container">#F9DADD</color>
+    <color name="md_on_secondary_container">#2D1518</color>
+
+    <color name="md_tertiary">#775B37</color>
+    <color name="md_on_tertiary">#FFFFFF</color>
+    <color name="md_tertiary_container">#F8DEBA</color>
+    <color name="md_on_tertiary_container">#2B1B04</color>
+
+    <color name="md_error">#BA1A1A</color>
+    <color name="md_on_error">#FFFFFF</color>
+    <color name="md_error_container">#FFDAD6</color>
+    <color name="md_on_error_container">#410002</color>
+
+    <color name="md_background">#FDF9F8</color>
+    <color name="md_on_background">#241A1B</color>
+    <color name="md_surface">#FDF9F8</color>
+    <color name="md_on_surface">#241A1B</color>
+    <color name="md_surface_variant">#F1DFE0</color>
+    <color name="md_on_surface_variant">#534346</color>
+    <color name="md_surface_dim">#DED0CF</color>
+    <color name="md_surface_bright">#FFFFFF</color>
+    <color name="md_surface_container_lowest">#FFFFFF</color>
+    <color name="md_surface_container_low">#FFF7F6</color>
+    <color name="md_surface_container">#F5EBEA</color>
+    <color name="md_surface_container_high">#EFE5E4</color>
+    <color name="md_surface_container_highest">#E8DEDD</color>
+    <color name="md_outline">#857477</color>
+    <color name="md_outline_variant">#D8C2C4</color>
+    <color name="md_inverse_surface">#37282A</color>
+    <color name="md_inverse_on_surface">#FFF7F6</color>
+    <color name="md_inverse_primary">#FFB3B6</color>
+    <color name="md_scrim">#000000</color>
 </resources>

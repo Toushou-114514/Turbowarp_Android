@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Design 3 colour roles (dark scheme), seeded from TurboWarp red. -->
+<resources>
+    <color name="md_primary">#FFB3B6</color>
+    <color name="md_on_primary">#670010</color>
+    <color name="md_primary_container">#8F1526</color>
+    <color name="md_on_primary_container">#FFDADB</color>
+
+    <color name="md_secondary">#E7BDC2</color>
+    <color name="md_on_secondary">#442A2E</color>
+    <color name="md_secondary_container">#5D4045</color>
+    <color name="md_on_secondary_container">#F9DADD</color>
+
+    <color name="md_tertiary">#E7C497</color>
+    <color name="md_on_tertiary">#442F10</color>
+    <color name="md_tertiary_container">#5E4522</color>
+    <color name="md_on_tertiary_container">#F8DEBA</color>
+
+    <color name="md_error">#FFB4AB</color>
+    <color name="md_on_error">#690005</color>
+    <color name="md_error_container">#93000A</color>
+    <color name="md_on_error_container">#FFDAD6</color>
+
+    <color name="md_background">#171314</color>
+    <color name="md_on_background">#F0DFE0</color>
+    <color name="md_surface">#171314</color>
+    <color name="md_on_surface">#F0DFE0</color>
+    <color name="md_surface_variant">#534346</color>
+    <color name="md_on_surface_variant">#D8C2C4</color>
+    <color name="md_surface_dim">#171314</color>
+    <color name="md_surface_bright">#3F3436</color>
+    <color name="md_surface_container_lowest">#100D0E</color>
+    <color name="md_surface_container_low">#1D191A</color>
+    <color name="md_surface_container">#241E20</color>
+    <color name="md_surface_container_high">#2F282A</color>
+    <color name="md_surface_container_highest">#3A3234</color>
+    <color name="md_outline">#A18E91</color>
+    <color name="md_outline_variant">#534346</color>
+    <color name="md_inverse_surface">#F0DFE0</color>
+    <color name="md_inverse_on_surface">#37282A</color>
+    <color name="md_inverse_primary">#BA3141</color>
+    <color name="md_scrim">#000000</color>
+</resources>

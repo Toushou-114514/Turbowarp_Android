@@ -8,6 +8,7 @@
     <string name="action_delete">Delete</string>
     <string name="action_share">Share</string>
     <string name="action_save">Save</string>
+    <string name="action_new">New project</string>
     <string name="ok">OK</string>
     <string name="cancel">Cancel</string>
     <string name="modified_on">Modified %1$s</string>
@@ -20,7 +21,7 @@
     <string name="untitled_prefix">Project</string>
     <string name="default_title">Untitled project</string>
     <string name="about_title">About</string>
-    <string name="about_text">Turbowarp Android 1.0\n\nA TurboWarp editor that runs fully offline on your device. Projects are kept inside the app.\n\nTurboWarp is a Scratch mod by the TurboWarp team. Scratch is a project of the Scratch Foundation.\n\nThis app is not affiliated with Scratch or TurboWarp.</string>
+    <string name="about_text">Turbowarp Android 1.1.0\n\nA TurboWarp editor that runs fully offline on your device. Projects are kept inside the app.\n\nTurboWarp is a Scratch mod by the TurboWarp team. Scratch is a project of the Scratch Foundation.\n\nThis app is not affiliated with Scratch or TurboWarp.</string>
     <string name="saving">Saving...</string>
     <string name="save_failed">Save failed</string>
     <string name="not_ready">Editor is still loading</string>
@@ -50,4 +51,18 @@
     <string name="custom_color">Custom theme colour</string>
     <string name="author_label">Author</string>
     <string name="repo_label">GitHub repository</string>
+    <string name="section_font">Font</string>
+    <string name="font_system">System default</string>
+    <string name="font_sans">Source Han Sans</string>
+    <string name="font_serif">Source Han Serif</string>
+    <string name="font_round">Rounded</string>
+    <string name="font_hint">Applies to the home screen, settings and the editor.</string>
+    <string name="settings_section_look">Look</string>
+    <string name="settings_section_behavior">Behavior</string>
+    <string name="settings_section_info">About</string>
+    <string name="appearance_hint">Colour scheme and contrast</string>
+    <string name="language_hint">Interface language</string>
+    <string name="dark_mode_hint">Follow system or force a mode</string>
+    <string name="theme_color_hint">Accent used across the app</string>
+    <string name="version_label">Version</string>
 </resources>

@@ -8,6 +8,7 @@
     <string name="action_delete">删除</string>
     <string name="action_share">分享</string>
     <string name="action_save">保存</string>
+    <string name="action_new">新建作品</string>
     <string name="ok">确定</string>
     <string name="cancel">取消</string>
     <string name="modified_on">修改于 %1$s</string>
@@ -20,7 +21,7 @@
     <string name="untitled_prefix">作品</string>
     <string name="default_title">未命名作品</string>
     <string name="about_title">软件信息</string>
-    <string name="about_text">Turbowarp Android 1.0\n\n内置 TurboWarp 编辑器，完全离线可用，作品保存在本应用内。\n\nTurboWarp 是 TurboWarp 团队开发的 Scratch 修改版，Scratch 是 Scratch Foundation 的项目。\n\n本应用与 Scratch、TurboWarp 官方无关。</string>
+    <string name="about_text">Turbowarp Android 1.1.0\n\n内置 TurboWarp 编辑器，完全离线可用，作品保存在本应用内。\n\nTurboWarp 是 TurboWarp 团队开发的 Scratch 修改版，Scratch 是 Scratch Foundation 的项目。\n\n本应用与 Scratch、TurboWarp 官方无关。</string>
     <string name="saving">正在保存…</string>
     <string name="save_failed">保存失败</string>
     <string name="not_ready">编辑器还没准备好</string>
@@ -50,4 +51,18 @@
     <string name="custom_color">自定义主题色</string>
     <string name="author_label">作者</string>
     <string name="repo_label">GitHub 仓库</string>
+    <string name="section_font">字体</string>
+    <string name="font_system">系统默认</string>
+    <string name="font_sans">思源黑体</string>
+    <string name="font_serif">思源宋体</string>
+    <string name="font_round">可爱圆体</string>
+    <string name="font_hint">同时作用于首页、设置页与编辑器。</string>
+    <string name="settings_section_look">外观</string>
+    <string name="settings_section_behavior">行为</string>
+    <string name="settings_section_info">关于</string>
+    <string name="appearance_hint">配色与对比度</string>
+    <string name="language_hint">界面语言</string>
+    <string name="dark_mode_hint">跟随系统或强制指定</string>
+    <string name="theme_color_hint">全局强调色</string>
+    <string name="version_label">版本</string>
 </resources>

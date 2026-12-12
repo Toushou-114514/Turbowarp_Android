@@ -1,6 +1,6 @@
 package app.turbowarp.android;
 
-import android.app.Activity;
+import androidx.appcompat.app.AppCompatActivity;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
@@ -39,7 +39,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-public class EditorActivity extends Activity {
+public class EditorActivity extends AppCompatActivity {
 
     public static final String EXTRA_PROJECT_ID = "project_id";
     private static final String ORIGIN = "https://tw.local";
@@ -50,6 +50,7 @@ public class EditorActivity extends Activity {
     private File saveTmp;
     private long saveBytes;
     private boolean diagnosticShown;
+    private String lastDiagnosticMsg;
     private String pendingTitle;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private ValueCallback<Uri[]> fileChooserCallback;
@@ -84,7 +85,11 @@ public class EditorActivity extends Activity {
 
     @Override
     protected void attachBaseContext(Context base) {
-        super.attachBaseContext(Prefs.wrap(base));
+        Context wrapped = Prefs.wrap(base);
+        // Resolve DayNight before super.onCreate() so the activity inflates with
+        // the correct light/dark resource set on the very first frame.
+        Ui.syncNightMode(wrapped);
+        super.attachBaseContext(wrapped);
     }
 
     @Override
@@ -92,13 +97,17 @@ public class EditorActivity extends Activity {
         super.onCreate(savedInstanceState);
         Ui.applyTheme(this);
         Window w = getWindow();
-        w.setStatusBarColor(Ui.ACCENT_DARK);
-        w.setNavigationBarColor(0xFF000000);
+        w.setStatusBarColor(Ui.attrColor(this,
+                com.google.android.material.R.attr.colorSurface, Ui.BG));
+        w.setNavigationBarColor(Ui.attrColor(this,
+                com.google.android.material.R.attr.colorSurfaceContainer, Ui.BG));
+        int editorBg = Ui.attrColor(this,
+                com.google.android.material.R.attr.colorSurface, Color.WHITE);
 
         projectId = getIntent().getStringExtra(EXTRA_PROJECT_ID);
 
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.WHITE);
+        root.setBackgroundColor(editorBg);
 
         web = new WebView(this);
         WebSettings s = web.getSettings();
@@ -116,9 +125,9 @@ public class EditorActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 21) {
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         }
-        s.setUserAgentString(s.getUserAgentString() + " TurbowarpAndroid/1.0");
+        s.setUserAgentString(s.getUserAgentString() + " TurbowarpAndroid/1.1.0");
 
-        web.setBackgroundColor(Color.WHITE);
+        web.setBackgroundColor(editorBg);
         web.addJavascriptInterface(new Bridge(), "TWAndroid");
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
@@ -139,6 +148,10 @@ public class EditorActivity extends Activity {
             String path = u.getPath();
             if (path == null || path.isEmpty() || path.equals("/")) path = "/index.html";
             if (path.equals("/__local/project.sb3")) return serveLocalProject();
+            // Bundled UI fonts requested by the injected @font-face rules in tw-android.js.
+            if (path.startsWith("/__font/")) {
+                return serveFont(path.substring("/__font/".length()));
+            }
             if (path.equals("/addons")) path = "/addons.html";
             return serveAsset(path);
         }
@@ -146,11 +159,33 @@ public class EditorActivity extends Activity {
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
             Uri u = req.getUrl();
-            if (u != null && "tw.local".equals(u.getHost())) return false;
-            try {
-                startActivity(new Intent(Intent.ACTION_VIEW, u));
-            } catch (ActivityNotFoundException e) {
-                Logx.e("openlink", e);
+            if (u == null) return true;
+            String host = u.getHost();
+            if (host == null) return true;
+
+            // 把 Scratch/TurboWarp 静态资源（角色、音效、扩展、字体等）留在 WebView
+            // 内加载，否则外发到系统浏览器就会导致“角色素材加载不出来”。
+            if (host.equals("tw.local")
+                    || host.endsWith(".scratch.mit.edu")
+                    || host.endsWith("scratch.mit.edu")
+                    || host.endsWith("cloudflare.com")
+                    || host.endsWith("cloudflarestorage.com")
+                    || host.endsWith("gstatic.com")
+                    || host.endsWith("githubusercontent.com")
+                    || host.endsWith("turbowarp.org")
+                    || host.endsWith("boomlings.com")
+                    || host.endsWith("ytimg.com")) {
+                return false;
+            }
+            // 其它外部 http/https 链接（用户点击的网址）才外发到系统浏览器。
+            String scheme = u.getScheme();
+            if ("http".equals(scheme) || "https".equals(scheme)) {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, u));
+                } catch (ActivityNotFoundException e) {
+                    Logx.e("openlink", e);
+                }
+                return true;
             }
             return true;
         }
@@ -185,6 +220,30 @@ public class EditorActivity extends Activity {
         }
     }
 
+    /**
+     * Serve one bundled UI font from assets/fonts/. Only the three known names
+     * are reachable, so the route cannot be used to read arbitrary assets.
+     */
+    private WebResourceResponse serveFont(String name) {
+        String file;
+        if ("sans.ttf".equals(name)) file = "fonts/sans.ttf";
+        else if ("serif.ttf".equals(name)) file = "fonts/serif.ttf";
+        else if ("round.ttf".equals(name)) file = "fonts/round.ttf";
+        else return notFound();
+        try {
+            InputStream in = getAssets().open(file);
+            WebResourceResponse r = new WebResourceResponse("font/ttf", null, in);
+            Map<String, String> h = new HashMap<>();
+            h.put("Cache-Control", "public, max-age=31536000");
+            h.put("Access-Control-Allow-Origin", "*");
+            r.setResponseHeaders(h);
+            return r;
+        } catch (IOException e) {
+            Logx.e("serveFont", e);
+            return notFound();
+        }
+    }
+
     private WebResourceResponse serveAsset(String path) {
         String rel = path.startsWith("/") ? path.substring(1) : path;
         try {
@@ -199,17 +258,32 @@ public class EditorActivity extends Activity {
             boolean text = mime.startsWith("text/") || mime.contains("javascript")
                     || mime.contains("json") || mime.contains("xml");
             WebResourceResponse r = new WebResourceResponse(mime, text ? "utf-8" : null, in);
-            if (Build.VERSION.SDK_INT >= 21) {
-                Map<String, String> h = new HashMap<>();
-                h.put("Cache-Control", "no-cache");
-                r.setResponseHeaders(h);
-            }
+            Map<String, String> h = new HashMap<>();
+            h.put("Cache-Control", "no-cache");
+            // Advertise the length so the WebView can report progress on large
+            // bundles (editor chunks are multi-megabyte).
+            long len = assetSize("www/" + rel);
+            if (len >= 0) h.put("Content-Length", Long.toString(len));
+            r.setResponseHeaders(h);
             return r;
         } catch (IOException e) {
             synchronized (missingAssets) {
                 if (missingAssets.size() < 200) missingAssets.add(rel);
             }
             return notFound();
+        }
+    }
+
+    /** Byte length of a packaged asset, or -1 when it cannot be determined. */
+    private long assetSize(String name) {
+        android.content.res.AssetFileDescriptor fd = null;
+        try {
+            fd = getAssets().openFd(name);
+            return fd.getLength();
+        } catch (Exception ignored) {
+            return -1;
+        } finally {
+            if (fd != null) try { fd.close(); } catch (Exception ignored) { }
         }
     }
 
@@ -297,8 +371,11 @@ public class EditorActivity extends Activity {
         ui.post(new Runnable() {
             @Override
             public void run() {
-                if (diagnosticShown || isFinishing()) return;
-                diagnosticShown = true;
+                if (isFinishing()) return;
+                // Allow a later, different problem to surface again: remember the
+                // last message shown instead of a one-shot latch.
+                if (msg.equals(lastDiagnosticMsg)) return;
+                lastDiagnosticMsg = msg;
                 StringBuilder sb = new StringBuilder(msg).append("\n\n");
                 synchronized (missingAssets) {
                     if (!missingAssets.isEmpty()) {
@@ -321,13 +398,13 @@ public class EditorActivity extends Activity {
                         }
                     }
                 }
-                TextView tv = Ui.text(EditorActivity.this, sb.toString(), 12, 0xFF222222, false);
+                TextView tv = Ui.text(EditorActivity.this, sb.toString(), 12, Ui.TEXT, false);
                 tv.setTextIsSelectable(true);
                 int pad = Ui.dp(EditorActivity.this, 18);
                 tv.setPadding(pad, pad, pad, pad);
                 android.widget.ScrollView sv = new android.widget.ScrollView(EditorActivity.this);
                 sv.addView(tv);
-                new android.app.AlertDialog.Builder(EditorActivity.this)
+                Ui.dialog(EditorActivity.this)
                         .setTitle("编辑器问题 / Editor problem")
                         .setView(sv)
                         .setPositiveButton("OK", null)
@@ -374,6 +451,16 @@ public class EditorActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void back() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    onBackPressed();
+                }
+            });
+        }
+
+        @JavascriptInterface
         public void reportProblem(String msg) {
             showDiagnostics(msg);
         }
@@ -406,6 +493,11 @@ public class EditorActivity extends Activity {
         @JavascriptInterface
         public String highContrast() {
             return Prefs.highContrast(EditorActivity.this) ? "1" : "0";
+        }
+
+        @JavascriptInterface
+        public String font() {
+            return Prefs.font(EditorActivity.this);
         }
 
         @JavascriptInterface
