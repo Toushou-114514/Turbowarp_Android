@@ -173,27 +173,47 @@
     function applyFont() {
         var key = '';
         try { if (bridge('font')) key = TWAndroid.font() || ''; } catch (e) { }
-        // Only the three bundled families are served on /__font/, and the native
-        // side whitelists those names too, so the value is safe to inline.
         if (!key || key === 'system') return;
-        if (key !== 'sans' && key !== 'serif' && key !== 'round') return;
         if (document.getElementById('tw-font-style')) return;
+        var file = key + '.ttf';
+        // Google fonts are downloaded/cached on the native side; ask for the
+        // local cache filename (blocking call, runs off the UI thread natively).
+        if (key.indexOf('g:') === 0) {
+            try {
+                var local = TWAndroid.ensureFont && TWAndroid.ensureFont();
+                if (!local) return;                 // not downloaded yet -> keep default
+                file = local;                        // e.g. gf_Roboto.ttf
+            } catch (e) { return; }
+        }
+        var safe = file.replace(/[^A-Za-z0-9_.?=&-]/g, '');
         var st = document.createElement('style');
         st.id = 'tw-font-style';
         st.textContent =
-            "@font-face{font-family:'TWF';src:url('/__font/" + key + ".ttf') format('truetype');" +
+            "@font-face{font-family:'TWF';src:url('/__font/" + safe + "') format('truetype');" +
             "font-display:swap;}" +
             "html,body{font-family:'TWF',-apple-system,'Segoe UI',sans-serif !important;}";
         (document.head || document.documentElement).appendChild(st);
         log('font applied: ' + key);
     }
 
+    window.__twReapplyFont = function () {
+        var old = document.getElementById('tw-font-style');
+        if (old) old.parentNode.removeChild(old);
+        applyFont();
+    };
+
+    window.__twRefreshAppearance = function () {
+        applyTheme();
+    };
+
     function applyTheme() {
         var accent = '#ff4c4c';
         var hc = false;
+        var darkMode = '0';
         try {
             if (bridge('accent')) accent = TWAndroid.accent() || accent;
             if (bridge('highContrast')) hc = TWAndroid.highContrast() === '1';
+            if (bridge('dark')) darkMode = TWAndroid.dark() || '0';
         } catch (e) { }
 
         var dark = shade(accent, 0.78);
@@ -225,17 +245,34 @@
             '--ui-modal-header-background-default': accent
         };
         if (hc) {
-            map['--text-primary'] = '#000000';
-            map['--text-primary-default'] = '#000000';
-            map['--text-primary-transparent'] = 'rgba(0,0,0,0.85)';
-            map['--text-primary-transparent-default'] = 'rgba(0,0,0,0.85)';
-            map['--ui-black-transparent'] = 'rgba(0,0,0,0.45)';
-            map['--ui-black-transparent-default'] = 'rgba(0,0,0,0.45)';
-            map['--menu-bar-background'] = '#000000';
-            map['--menu-bar-background-default'] = '#000000';
+            // Pair foreground and background by the actual UI mode. Using black
+            // text on a black menu bar (or the reverse) made controls unreadable.
+            var isDark = darkMode === '1';
+            var hcText = isDark ? '#ffffff' : '#000000';
+            var hcSurface = isDark ? '#000000' : '#ffffff';
+            var hcAccent = isDark ? '#ffffff' : '#000000';
+            var hcOnAccent = isDark ? '#000000' : '#ffffff';
+            map['--text-primary'] = hcText;
+            map['--text-primary-default'] = hcText;
+            map['--text-primary-transparent'] = isDark ? 'rgba(255,255,255,0.85)' : 'rgba(0,0,0,0.85)';
+            map['--text-primary-transparent-default'] = map['--text-primary-transparent'];
+            map['--menu-bar-background'] = hcSurface;
+            map['--menu-bar-background-default'] = hcSurface;
+            map['--ui-black-transparent'] = isDark ? 'rgba(0,0,0,0.45)' : 'rgba(0,0,0,0.25)';
+            map['--ui-black-transparent-default'] = map['--ui-black-transparent'];
+            map['--menu-bar-foreground'] = hcText;
+            map['--motion-primary'] = hcAccent;
+            map['--motion-primary-default'] = hcAccent;
+            map['--looks-secondary'] = hcAccent;
+            map['--looks-secondary-default'] = hcAccent;
+            root = document.documentElement;
+            saveOnColor = hcOnAccent;
+            if (root) root.style.setProperty('--tw-hc-on-accent', hcOnAccent);
         }
 
+        var saveOnColor = '#ffffff';
         var root = document.documentElement;
+        saveOnColor = '#ffffff';
         if (!root) return;
         for (var k in map) {
             if (Object.prototype.hasOwnProperty.call(map, k)) {
@@ -243,7 +280,10 @@
             }
         }
         var btn = document.getElementById('tw-save-btn');
-        if (btn) btn.style.background = hc ? '#000000' : accent;
+        if (btn) {
+            btn.style.background = hc ? (darkMode === '1' ? '#ffffff' : '#000000') : accent;
+            btn.style.color = hc ? saveOnColor : '#ffffff';
+        }
     }
 
     // ------------------------------------------------------------- thumbnails

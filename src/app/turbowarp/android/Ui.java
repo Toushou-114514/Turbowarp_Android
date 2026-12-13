@@ -32,9 +32,37 @@ public class Ui {
     public static boolean DARK = false;
     public static int THUMB_BG = 0xFFF5EBEA;    // colorSurfaceContainer
 
-    /* Bundled UI font, loaded once per selection and reused by text(). */
+    /* Bundled / cached UI font, loaded once per selection and reused by text(). */
     private static Typeface FONT = null;
     private static String loadedFont = null;
+    private static long loadedFontStamp;
+
+    /** True when a non-system font is currently loaded. */
+    public static boolean hasCustomFont() { return FONT != null; }
+
+    /* Runtime M3 palette generated from manual accent or Monet seed. */
+    private static ThemeColors palette = null;
+
+    /** Font cache directory: downloaded Google Fonts ttf files live here. */
+    public static java.io.File fontDir(Context c) {
+        java.io.File d = new java.io.File(c.getCacheDir(), "fonts");
+        if (!d.exists()) d.mkdirs();
+        return d;
+    }
+
+    /** Bundled font keys (assets/fonts/<key>.ttf), available fully offline. */
+    public static boolean isBundledFont(String key) {
+        return "sans".equals(key) || "serif".equals(key) || "round".equals(key)
+                || "roboto".equals(key) || "lora".equals(key) || "montserrat".equals(key)
+                || "code".equals(key) || "pacifico".equals(key);
+    }
+
+    /** Resolve the local ttf for a font key, or null for system/bundled fonts. */
+    public static java.io.File fontFile(Context c, String key) {
+        if (key == null || key.isEmpty() || "system".equals(key)) return null;
+        if (isBundledFont(key)) return null;
+        return new java.io.File(fontDir(c), FontRepo.fileName(key));
+    }
 
     public static boolean isDark(Context c) {
         String t = Prefs.theme(c);
@@ -51,6 +79,10 @@ public class Ui {
     }
 
     private static int attr(Context c, int attr, int fallback) {
+        if (palette != null) {
+            int dyn = palette.forAttr(attr);
+            if (dyn != Integer.MIN_VALUE) return dyn;
+        }
         try {
             TypedValue v = new TypedValue();
             // resolveRefs=true so ?attr chains such as colorPrimary -> @color/md_primary
@@ -95,6 +127,7 @@ public class Ui {
         HIGH_CONTRAST = Prefs.highContrast(c);
         syncNightMode(c);
         DARK = isDark(c);
+        palette = ThemeColors.make(c, DARK);
         loadFont(c);
 
         ACCENT = attr(c, com.google.android.material.R.attr.colorPrimary, 0xFFBA3141);
@@ -124,19 +157,31 @@ public class Ui {
         }
     }
 
-    /** Load the bundled typeface for the stored font preference (cached). */
+    /** Load the typeface for the stored font preference (bundled or cached Google font). */
     private static void loadFont(Context c) {
         String key = Prefs.font(c);
         if (key == null) key = "system";
-        if (key.equals(loadedFont)) return;
+        long stamp = 0;
+        java.io.File file = fontFile(c, key);
+        if (file != null && file.exists()) stamp = file.length() + file.lastModified();
+        if (key.equals(loadedFont) && stamp == loadedFontStamp && FONT != null) return;
         loadedFont = key;
+        loadedFontStamp = stamp;
         FONT = null;
         if ("system".equals(key)) return;
-        if (!"sans".equals(key) && !"serif".equals(key) && !"round".equals(key)) return;
         try {
-            FONT = Typeface.createFromAsset(c.getAssets(), "fonts/" + key + ".ttf");
+            if (isBundledFont(key)) {
+                FONT = Typeface.createFromAsset(c.getAssets(), "fonts/" + key + ".ttf");
+            } else if (file != null && file.exists()) {
+                FONT = Typeface.createFromFile(file);
+                // Do not keep a broken/missing file marked as successfully loaded.
+                if (FONT == null) loadedFont = null;
+            } else {
+                loadedFont = null;
+            }
         } catch (Exception e) {
             FONT = null;
+            loadedFont = null;
         }
     }
 
@@ -186,7 +231,10 @@ public class Ui {
         } else if (bold) {
             t.setTypeface(t.getTypeface(), Typeface.BOLD);
         }
-        t.setIncludeFontPadding(false);
+        // Keep font padding ON. Bundled/display faces (Pacifico, ZCOOL, Lora…)
+        // have tight/negative line metrics; with includeFontPadding=false their
+        // glyphs get clipped top/bottom and rows collapse to blank space.
+        t.setIncludeFontPadding(true);
         return t;
     }
 

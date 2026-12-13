@@ -26,6 +26,21 @@ mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex"
 echo "== [1/6] aapt2 compile (app res)"
 "$AAPT2" compile --dir "$ROOT/res" -o "$OUT/app-res.zip"
 
+# Refuse to package an APK with missing critical editor resources.
+for required in \
+  assets/www/index.html \
+  assets/www/tw-android.js \
+  assets/fonts/sans.ttf \
+  assets/fonts/serif.ttf \
+  assets/fonts/round.ttf \
+  assets/www/ext/lab/text.js \
+  assets/www/ext/lab/video-sprites.js \
+  assets/www/ext/turboloader/audiostream.js \
+  assets/www/ext/meow.mp3 \
+  assets/www/ext/generated-metadata/extensions-v0.json; do
+  [ -s "$ROOT/$required" ] || { echo "missing or empty asset: $required" >&2; exit 1; }
+done
+
 echo "== [2/6] aapt2 link (app + Material AAR resources)"
 RES_ARGS=()
 while IFS= read -r zip; do RES_ARGS+=(-R "$zip"); done < <(find "$VENDOR/libres" -name '*.zip' | sort)
@@ -37,8 +52,8 @@ PKGS="$(cat "$VENDOR/vendor_packages.txt")"
   --java "$OUT/gen" \
   --min-sdk-version 24 \
   --target-sdk-version 34 \
-  --version-code 2 \
-  --version-name 1.1.0 \
+  --version-code 3 \
+  --version-name 1.1.1 \
   --auto-add-overlay \
   --extra-packages "$PKGS" \
   "${RES_ARGS[@]}" \
@@ -49,9 +64,14 @@ echo "== [3/6] javac"
 # javac @argfile cannot handle paths containing spaces; use paths relative to ROOT.
 ( cd "$ROOT" && { find src build/gen -name '*.java'; } > build/sources.txt )
 JARS="$(paste -sd: "$VENDOR/vendor_jars.txt")"
-( cd "$ROOT" && javac -nowarn -Xlint:-options -encoding UTF-8 -source 8 -target 8 \
+rm -rf "$OUT/classes"
+mkdir -p "$OUT/classes"
+if ! ( cd "$ROOT" && javac -nowarn -Xlint:-options -encoding UTF-8 -source 8 -target 8 \
   -classpath "$ANDROID_JAR:$JARS" \
-  -d build/classes @build/sources.txt ) 2>&1 | grep -v 'bootstrap class path' || true
+  -d build/classes @build/sources.txt ); then
+  echo "javac failed" >&2
+  exit 1
+fi
 [ -f "$OUT/classes/app/turbowarp/android/MainActivity.class" ] || { echo "javac produced no classes" >&2; exit 1; }
 
 echo "== [4/6] d8"

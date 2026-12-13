@@ -21,7 +21,7 @@
     <string name="untitled_prefix">作品</string>
     <string name="default_title">未命名作品</string>
     <string name="about_title">软件信息</string>
-    <string name="about_text">Turbowarp Android 1.1.0\n\n内置 TurboWarp 编辑器，完全离线可用，作品保存在本应用内。\n\nTurboWarp 是 TurboWarp 团队开发的 Scratch 修改版，Scratch 是 Scratch Foundation 的项目。\n\n本应用与 Scratch、TurboWarp 官方无关。</string>
+    <string name="about_text">Turbowarp Android 1.1.1\n\n内置 TurboWarp 编辑器，完全离线可用，作品保存在本应用内。\n\nTurboWarp 是 TurboWarp 团队开发的 Scratch 修改版，Scratch 是 Scratch Foundation 的项目。\n\n本应用与 Scratch、TurboWarp 官方无关。</string>
     <string name="saving">正在保存…</string>
     <string name="save_failed">保存失败</string>
     <string name="not_ready">编辑器还没准备好</string>
@@ -56,6 +56,11 @@
     <string name="font_sans">思源黑体</string>
     <string name="font_serif">思源宋体</string>
     <string name="font_round">可爱圆体</string>
+    <string name="font_roboto">Roboto</string>
+    <string name="font_lora">Lora 衬线</string>
+    <string name="font_montserrat">Montserrat</string>
+    <string name="font_code">等宽字体</string>
+    <string name="font_pacifico">Pacifico 手写</string>
     <string name="font_hint">同时作用于首页、设置页与编辑器。</string>
     <string name="settings_section_look">外观</string>
     <string name="settings_section_behavior">行为</string>
@@ -65,4 +70,17 @@
     <string name="dark_mode_hint">跟随系统或强制指定</string>
     <string name="theme_color_hint">全局强调色</string>
     <string name="version_label">版本</string>
+    <string name="page_appearance">外观</string>
+    <string name="page_font">字体</string>
+    <string name="page_language">语言</string>
+    <string name="monet">莫奈取色（壁纸配色）</string>
+    <string name="monet_hint">使用系统壁纸提取的颜色（Android 12+）</string>
+    <string name="monet_unsupported">需要 Android 12 或更高版本</string>
+    <string name="font_search">搜索 Google 字体</string>
+    <string name="font_online_hint">字体列表实时从 Google Fonts 获取</string>
+    <string name="font_loading">正在加载字体列表…</string>
+    <string name="font_failed">字体列表加载失败，请检查网络</string>
+    <string name="font_downloading">正在下载字体…</string>
+    <string name="font_downloaded">字体已就绪</string>
+    <string name="font_retry">重试</string>
 </resources>

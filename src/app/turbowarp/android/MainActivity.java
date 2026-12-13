@@ -136,8 +136,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private String stamp() {
-        return Prefs.accent(this) + "|" + Prefs.highContrast(this) + "|" + Prefs.language(this)
-                + "|" + Prefs.theme(this) + "|" + Prefs.font(this);
+        return Prefs.accent(this) + "|" + Prefs.monet(this) + "|" + Prefs.highContrast(this)
+                + "|" + Prefs.language(this) + "|" + Prefs.theme(this) + "|" + Prefs.font(this);
     }
 
     private int computeColumns() {

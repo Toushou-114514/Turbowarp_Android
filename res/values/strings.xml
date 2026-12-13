@@ -21,7 +21,7 @@
     <string name="untitled_prefix">Project</string>
     <string name="default_title">Untitled project</string>
     <string name="about_title">About</string>
-    <string name="about_text">Turbowarp Android 1.1.0\n\nA TurboWarp editor that runs fully offline on your device. Projects are kept inside the app.\n\nTurboWarp is a Scratch mod by the TurboWarp team. Scratch is a project of the Scratch Foundation.\n\nThis app is not affiliated with Scratch or TurboWarp.</string>
+    <string name="about_text">Turbowarp Android 1.1.1\n\nA TurboWarp editor that runs fully offline on your device. Projects are kept inside the app.\n\nTurboWarp is a Scratch mod by the TurboWarp team. Scratch is a project of the Scratch Foundation.\n\nThis app is not affiliated with Scratch or TurboWarp.</string>
     <string name="saving">Saving...</string>
     <string name="save_failed">Save failed</string>
     <string name="not_ready">Editor is still loading</string>
@@ -56,6 +56,11 @@
     <string name="font_sans">Source Han Sans</string>
     <string name="font_serif">Source Han Serif</string>
     <string name="font_round">Rounded</string>
+    <string name="font_roboto">Roboto</string>
+    <string name="font_lora">Lora</string>
+    <string name="font_montserrat">Montserrat</string>
+    <string name="font_code">Source Code Pro</string>
+    <string name="font_pacifico">Pacifico</string>
     <string name="font_hint">Applies to the home screen, settings and the editor.</string>
     <string name="settings_section_look">Look</string>
     <string name="settings_section_behavior">Behavior</string>
@@ -65,4 +70,17 @@
     <string name="dark_mode_hint">Follow system or force a mode</string>
     <string name="theme_color_hint">Accent used across the app</string>
     <string name="version_label">Version</string>
+    <string name="page_appearance">Appearance</string>
+    <string name="page_font">Font</string>
+    <string name="page_language">Language</string>
+    <string name="monet">Monet (wallpaper colours)</string>
+    <string name="monet_hint">Use colours sampled from the system wallpaper (Android 12+)</string>
+    <string name="monet_unsupported">Requires Android 12 or later</string>
+    <string name="font_search">Search Google Fonts</string>
+    <string name="font_online_hint">Font list is fetched live from Google Fonts</string>
+    <string name="font_loading">Loading font list…</string>
+    <string name="font_failed">Could not load font list. Check your connection.</string>
+    <string name="font_downloading">Downloading font…</string>
+    <string name="font_downloaded">Font ready</string>
+    <string name="font_retry">Retry</string>
 </resources>

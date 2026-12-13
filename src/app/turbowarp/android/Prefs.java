@@ -49,13 +49,22 @@ public final class Prefs {
         sp(c).edit().putString("theme", v).apply();
     }
 
-    /** "system" | "sans" | "serif" | "round" - bundled UI font for app and editor. */
+    /** "system" | bundled key (sans/serif/round/roboto/lora/montserrat/code/pacifico) | "g:<family>". */
     public static String font(Context c) {
         return sp(c).getString("font", "system");
     }
 
     public static void setFont(Context c, String v) {
-        sp(c).edit().putString("font", v).apply();
+        sp(c).edit().putString("font", v == null ? "system" : v).apply();
+    }
+
+    /** Monet (system wallpaper) theming — Android 12+ only. */
+    public static boolean monet(Context c) {
+        return sp(c).getBoolean("monet", false);
+    }
+
+    public static void setMonet(Context c, boolean v) {
+        sp(c).edit().putBoolean("monet", v).apply();
     }
 
     public static Locale forcedLocale(Context c) {

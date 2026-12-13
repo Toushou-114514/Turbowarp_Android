@@ -27,22 +27,56 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class EditorActivity extends AppCompatActivity {
 
     public static final String EXTRA_PROJECT_ID = "project_id";
     private static final String ORIGIN = "https://tw.local";
+    private static final String EXT_HOST = "extensions.turbowarp.org";
+    private static final long EXT_CACHE_MAX = 64L * 1024 * 1024;
+    // Paths bundled in assets/www/ext/ — served locally first so the editor's
+    // built-in lab extensions work fully offline (issue #1).
+    private static final java.util.Set<String> BUNDLED_EXT = new java.util.HashSet<>(java.util.Arrays.asList(
+            "/lab/text.js",
+            "/lab/video-sprites.js",
+            "/turboloader/audiostream.js",
+            "/meow.mp3",
+            "/generated-metadata/extensions-v0.json"
+    ));
+    private static final Map<String, String> EXT_MIME = new HashMap<>();
+    static {
+        EXT_MIME.put("js", "application/javascript");
+        EXT_MIME.put("json", "application/json");
+        EXT_MIME.put("mp3", "audio/mpeg");
+        EXT_MIME.put("css", "text/css");
+        EXT_MIME.put("html", "text/html");
+        EXT_MIME.put("svg", "image/svg+xml");
+        EXT_MIME.put("png", "image/png");
+        EXT_MIME.put("jpg", "image/jpeg");
+        EXT_MIME.put("gif", "image/gif");
+        EXT_MIME.put("wav", "audio/wav");
+        EXT_MIME.put("wasm", "application/wasm");
+        EXT_MIME.put("txt", "text/plain");
+    }
+    private static final ConcurrentHashMap<String, Object> EXT_LOCKS = new ConcurrentHashMap<>();
 
     private WebView web;
     private String projectId;
@@ -125,7 +159,7 @@ public class EditorActivity extends AppCompatActivity {
         if (Build.VERSION.SDK_INT >= 21) {
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         }
-        s.setUserAgentString(s.getUserAgentString() + " TurbowarpAndroid/1.1.0");
+        s.setUserAgentString(s.getUserAgentString() + " TurbowarpAndroid/1.1.1");
 
         web.setBackgroundColor(editorBg);
         web.addJavascriptInterface(new Bridge(), "TWAndroid");
@@ -140,11 +174,33 @@ public class EditorActivity extends AppCompatActivity {
         web.loadUrl(ORIGIN + "/index.html" + (projectId != null ? "?twload=1" : ""));
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // Preferences may have changed while the editor was in the background.
+        Ui.applyTheme(this);
+        if (web != null) {
+            web.evaluateJavascript(
+                    "if(window.__twReapplyFont)window.__twReapplyFont();"
+                    + "if(window.__twRefreshAppearance)window.__twRefreshAppearance();", null);
+        }
+    }
+
     private class Client extends WebViewClient {
         @Override
         public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
             Uri u = req.getUrl();
-            if (u == null || u.getHost() == null || !u.getHost().equals("tw.local")) return null;
+            if (u == null || u.getHost() == null) return null;
+            String host = u.getHost();
+            // TurboWarp extension CDN: serve bundled files locally first, then
+            // a disk cache populated on first online fetch — so projects that
+            // use a gallery/lab extension keep working offline (issue #1).
+            if (EXT_HOST.equals(host)) {
+                String p = u.getPath();
+                if (p == null || p.isEmpty()) p = "/";
+                return serveExtension(p, u);
+            }
+            if (!host.equals("tw.local")) return null;
             String path = u.getPath();
             if (path == null || path.isEmpty() || path.equals("/")) path = "/index.html";
             if (path.equals("/__local/project.sb3")) return serveLocalProject();
@@ -199,6 +255,202 @@ public class EditorActivity extends AppCompatActivity {
         }
     }
 
+    // ---- Extension CDN (extensions.turbowarp.org) ---------------------------
+
+    private File extCacheDir() {
+        File d = new File(getCacheDir(), "ext-cache");
+        if (!d.exists()) d.mkdirs();
+        return d;
+    }
+
+    private static String extensionCacheKey(Uri u) {
+        String path = u.getPath() == null ? "/" : u.getPath();
+        return u.getQuery() == null ? path : path + "?" + u.getQuery();
+    }
+
+    private File extCacheFile(String cacheKey) {
+        return new File(extCacheDir(), hashPath(cacheKey));
+    }
+
+    private static String hashPath(String value) {
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] d = md.digest(value.getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            for (byte b : d) sb.append(String.format("%02x", b));
+            return sb.toString();
+        } catch (Exception e) {
+            return Integer.toHexString(value.hashCode());
+        }
+    }
+
+    private static String extMimeFor(String path) {
+        int dot = path.lastIndexOf('.');
+        if (dot >= 0) {
+            String ext = path.substring(dot + 1).toLowerCase(Locale.US);
+            String m = EXT_MIME.get(ext);
+            if (m != null) return m;
+        }
+        if (path.endsWith("/") || path.endsWith(".html")) return "text/html";
+        return "application/octet-stream";
+    }
+
+    private static boolean isTextMime(String mime) {
+        return mime.startsWith("text/") || mime.contains("javascript")
+                || mime.contains("json") || mime.contains("xml");
+    }
+
+    private WebResourceResponse extResponse(String mime, InputStream in, long len) {
+        boolean text = isTextMime(mime);
+        WebResourceResponse r = new WebResourceResponse(mime, text ? "utf-8" : null, in);
+        if (Build.VERSION.SDK_INT >= 21) {
+            Map<String, String> h = new HashMap<>();
+            h.put("Cache-Control", "public, max-age=86400");
+            h.put("Access-Control-Allow-Origin", "*");
+            h.put("Access-Control-Allow-Headers", "*");
+            if (len >= 0) h.put("Content-Length", Long.toString(len));
+            r.setResponseHeaders(h);
+        }
+        return r;
+    }
+
+    private WebResourceResponse serveBundledExt(String path) {
+        String rel = "www/ext" + path;
+        try {
+            InputStream in = getAssets().open(rel);
+            return extResponse(extMimeFor(path), in, assetSize(rel));
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private WebResourceResponse serveCachedExt(String path, Uri u) {
+        File f = extCacheFile(extensionCacheKey(u));
+        if (!f.exists() || f.length() == 0) return null;
+        try {
+            return extResponse(extMimeFor(path), new FileInputStream(f), f.length());
+        } catch (Exception e) {
+            Logx.e("serveCachedExt", e);
+            return null;
+        }
+    }
+
+    private void pruneExtCache() {
+        try {
+            File d = extCacheDir();
+            File[] files = d.listFiles();
+            if (files == null) return;
+            long total = 0;
+            for (File f : files) total += f.length();
+            if (total <= EXT_CACHE_MAX) return;
+            java.util.Arrays.sort(files, new java.util.Comparator<File>() {
+                @Override public int compare(File a, File b) {
+                    return Long.compare(a.lastModified(), b.lastModified());
+                }
+            });
+            for (File f : files) {
+                if (total <= EXT_CACHE_MAX) break;
+                long len = f.length();
+                if (f.delete()) total -= len;
+            }
+        } catch (Exception e) {
+            Logx.e("pruneExtCache", e);
+        }
+    }
+
+    private WebResourceResponse fetchAndServeExt(String path, Uri u) {
+        String key = extensionCacheKey(u);
+        Object lock = EXT_LOCKS.computeIfAbsent(key, k -> new Object());
+        synchronized (lock) {
+            // Re-check cache: a concurrent request may have just filled it.
+            WebResourceResponse cached = serveCachedExt(path, u);
+            if (cached != null) return cached;
+            HttpURLConnection conn = null;
+            File tmp = null;
+            try {
+                String urlStr = "https://" + EXT_HOST + path
+                        + (u.getQuery() != null ? "?" + u.getQuery() : "");
+                conn = (HttpURLConnection) new URL(urlStr).openConnection();
+                conn.setConnectTimeout(20000);
+                conn.setReadTimeout(60000);
+                conn.setInstanceFollowRedirects(true);
+                conn.setRequestProperty("User-Agent",
+                        "Mozilla/5.0 (Linux; Android) TurbowarpAndroid/1.1.1");
+                conn.setRequestProperty("Accept", "*/*");
+                Map<String, String> reqHeaders = null;
+                try { reqHeaders = reqHeadersOf(u); } catch (Exception ignored) { }
+                if (reqHeaders != null) {
+                    for (Map.Entry<String, String> e : reqHeaders.entrySet()) {
+                        conn.setRequestProperty(e.getKey(), e.getValue());
+                    }
+                }
+                int code = conn.getResponseCode();
+                if (code < 200 || code >= 300) {
+                    Logx.d("ext fetch " + code + " " + path);
+                    return null; // let WebView surface the network error
+                }
+                String ctype = conn.getContentType();
+                String mime = ctype != null && !ctype.isEmpty()
+                        ? ctype.split(";", 2)[0].trim().toLowerCase(Locale.US)
+                        : extMimeFor(path);
+                // Map .js served as text/plain/octet-stream to javascript so
+                // module/cross-origin extension scripts execute correctly.
+                if (path.endsWith(".js")
+                        && !mime.contains("javascript") && !mime.contains("ecmascript")) {
+                    mime = "application/javascript";
+                }
+                File dest = extCacheFile(key);
+                tmp = new File(extCacheDir(), dest.getName() + ".tmp");
+                long total = 0;
+                try (InputStream in = conn.getInputStream();
+                     OutputStream out = new FileOutputStream(tmp)) {
+                    byte[] buf = new byte[16384];
+                    int n;
+                    while ((n = in.read(buf)) > 0) {
+                        out.write(buf, 0, n);
+                        total += n;
+                        if (total > 32L * 1024 * 1024) {
+                            // Too large to cache: abort and serve streaming via cache miss.
+                            Logx.d("ext too large, not caching: " + path);
+                            return null;
+                        }
+                    }
+                }
+                if (total == 0) return null;
+                // Keep file pristine (no headers); mime is derived from path.
+                if (!tmp.renameTo(dest)) {
+                    dest.delete();
+                    tmp.renameTo(dest);
+                }
+                tmp = null;
+                pruneExtCache();
+                return extResponse(mime, new FileInputStream(dest), dest.length());
+            } catch (Exception e) {
+                Logx.e("fetchExt", e);
+                return null;
+            } finally {
+                if (conn != null) conn.disconnect();
+                if (tmp != null && tmp.exists()) tmp.delete();
+            }
+        }
+    }
+
+    private Map<String, String> reqHeadersOf(Uri u) { return null; }
+
+    private WebResourceResponse serveExtension(String path, Uri u) {
+        // A: bundled built-in extensions work offline out of the box.
+        if (BUNDLED_EXT.contains(path)) {
+            WebResourceResponse r = serveBundledExt(path);
+            if (r != null) return r;
+        }
+        // B: disk cache is keyed by the complete URL (path + query), so
+        // cache-busting parameters no longer disable offline extension loading.
+        WebResourceResponse cached = serveCachedExt(path, u);
+        if (cached != null) return cached;
+        // Online: fetch, cache, serve. On failure the WebView reports the error.
+        return fetchAndServeExt(path, u);
+    }
+
     private WebResourceResponse serveLocalProject() {
         if (projectId == null) return notFound();
         Store.Project p = Store.get(this, projectId);
@@ -221,24 +473,28 @@ public class EditorActivity extends AppCompatActivity {
     }
 
     /**
-     * Serve one bundled UI font from assets/fonts/. Only the three known names
-     * are reachable, so the route cannot be used to read arbitrary assets.
+     * Serve one bundled UI font from assets/fonts/. Only bundled names
+     * (Ui.isBundledFont) or downloaded Google-font cache files are reachable,
+     * so the route cannot be used to read arbitrary assets.
      */
     private WebResourceResponse serveFont(String name) {
-        String file;
-        if ("sans.ttf".equals(name)) file = "fonts/sans.ttf";
-        else if ("serif.ttf".equals(name)) file = "fonts/serif.ttf";
-        else if ("round.ttf".equals(name)) file = "fonts/round.ttf";
-        else return notFound();
         try {
-            InputStream in = getAssets().open(file);
+            InputStream in;
+            String base = name.startsWith("g_") ? null : name.replaceFirst("\\.ttf$", "");
+            if (Ui.isBundledFont(base)) in = getAssets().open("fonts/" + base + ".ttf");
+            else if (name.startsWith("g_")) {
+                // Downloaded Google Font, cached under filesDir/cache/fonts.
+                java.io.File f = new java.io.File(Ui.fontDir(this), name);
+                if (!f.exists()) return notFound();
+                in = new FileInputStream(f);
+            } else return notFound();
             WebResourceResponse r = new WebResourceResponse("font/ttf", null, in);
             Map<String, String> h = new HashMap<>();
-            h.put("Cache-Control", "public, max-age=31536000");
+            h.put("Cache-Control", "no-cache");
             h.put("Access-Control-Allow-Origin", "*");
             r.setResponseHeaders(h);
             return r;
-        } catch (IOException e) {
+        } catch (Exception e) {
             Logx.e("serveFont", e);
             return notFound();
         }
@@ -482,7 +738,10 @@ public class EditorActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public String accent() {
-            return String.format("#%06X", 0xFFFFFF & Prefs.accent(EditorActivity.this));
+            // Return the effective colour (Monet or manual) so the editor
+            // accent matches the app chrome.
+            return String.format("#%06X", 0xFFFFFF & Ui.attrColor(EditorActivity.this,
+                    com.google.android.material.R.attr.colorPrimary, Ui.ACCENT));
         }
 
         @JavascriptInterface
@@ -498,6 +757,20 @@ public class EditorActivity extends AppCompatActivity {
         @JavascriptInterface
         public String font() {
             return Prefs.font(EditorActivity.this);
+        }
+
+        /**
+         * Local-only font bridge. JavaScript interfaces run on the WebView/UI
+         * thread, so downloading here would ANR the editor. Settings downloads
+         * and caches the font before persisting the selection.
+         */
+        @JavascriptInterface
+        public String ensureFont() {
+            String key = Prefs.font(EditorActivity.this);
+            if (key == null || !key.startsWith("g:")) return "";
+            java.io.File f = FontRepo.cachedFile(EditorActivity.this, key);
+            if (f == null) return "";
+            return FontRepo.fileName(key) + "?v=" + FontRepo.fontVersion(f);
         }
 
         @JavascriptInterface
